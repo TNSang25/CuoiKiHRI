@@ -1,38 +1,63 @@
 # CuoiKiHRI — Social Navigation cho TurtleBot 4
 
-Robot TurtleBot 4 đi xuyên qua đám đông trong Gazebo Classic. Điều hướng bằng Nav2 MPPI, kết hợp
-social costmap và các critic tính đến người. Người được phát hiện chỉ bằng LiDAR (leg tracker).
+TurtleBot 4 đi xuyên qua người, trong mô phỏng Gazebo Classic và trên robot thật. Điều hướng bằng
+Nav2 MPPI, kết hợp social costmap và các critic tính đến người. Người được phát hiện chỉ bằng
+LiDAR (leg tracker). Cùng một bộ plugin và cấu hình Nav2 dùng cho cả hai môi trường.
 
-Môi trường: Ubuntu 22.04, ROS 2 Humble, Gazebo Classic 11.
+Môi trường: Ubuntu 22.04, ROS 2 Humble, Gazebo Classic 11 (mô phỏng), TurtleBot 4 Standard (robot thật).
 
-## Package
+## Cấu trúc
 
-| Package | Nội dung |
-|---|---|
-| `social_nav_msgs` | Message/service: `Agents`, `People`, ... |
-| `social_force_model` | Thư viện header Social Force Model |
-| `human_agents` | Người mô phỏng: nạp scenario, Behavior Tree + Social Force |
-| `human_gazebo` | Plugin Gazebo cho người (actor + chân), world generator, model người |
-| `social_nav_levels` | 5 level: world, map, scenario, behavior tree, tool sinh level |
-| `tb4_classic_description` | URDF TurtleBot 4 cho Gazebo Classic |
-| `people_tracker` | Leg tracker LiDAR (`/people`) và adapter ground truth |
-| `social_nav_plugins` | Plugin Nav2: social layer, DynamicHuman / SocialSpeed / PassingSide critic |
-| `social_nav_bringup` | Launch, cấu hình Nav2, RViz, ghi kết quả chạy |
+```
+src/
+  common/                    dùng chung cho mô phỏng và robot thật
+    social_nav_msgs          message/service: Agents, People, ...
+    social_force_model       thư viện header Social Force Model
+    social_nav_plugins       plugin Nav2: SocialLayer, DynamicHuman / SocialSpeed / PassingSide critic
+    people_tracker           leg tracker LiDAR (/people) và adapter ground truth
+    social_nav_bringup       cấu hình Nav2 (nav2_turtlebot4.yaml) và layout RViz
+  simulation/
+    human_agents             người mô phỏng: scenario, Behavior Tree + Social Force
+    human_gazebo             plugin Gazebo cho người, world generator, model người
+    social_nav_levels        5 level: world, map, scenario, behavior tree, tool sinh level
+    tb4_classic_description  URDF TurtleBot 4 cho Gazebo Classic
+    social_nav_sim           launch mô phỏng, ghi kết quả, marker người
+  real_robot/
+    social_nav_real          phía PC cho robot thật: AMCL/SLAM, leg tracker, Nav2, RViz,
+                             kiểm tra kết nối, map đã quét (maps/)
+robot/hri/                   code chạy trên Raspberry Pi của robot (không build trên PC)
+scripts/
+  build.bash  env.bash  prepare_deps.py
+  sim/        run.bash  benchmark.py
+  real/       env.bash  run.bash  check.bash  save_map.bash  teleop.bash
+```
 
-## Cài đặt và build
+## Cài đặt và build (PC)
 
 ```bash
 cd ~/CuoiKiHRI
-sudo apt install ros-humble-navigation2 ros-humble-gazebo-ros-pkgs   # nếu chưa có
+sudo apt install ros-humble-navigation2 ros-humble-gazebo-ros-pkgs ros-humble-slam-toolbox  # nếu chưa có
 python3 scripts/prepare_deps.py     # tải dependency còn thiếu vào .deps/ (không cần sudo)
 bash scripts/build.bash
 ```
 
-## Chạy
+## Tính social trong điều hướng
+
+| Thành phần | Hành vi |
+|---|---|
+| `leg_tracker` | Tìm chân người trong scan, theo dõi vị trí + vận tốc (`/people`); điểm của người được tách khỏi scan (`scan_filtered`) |
+| `SocialLayer` | Vùng Gauss bất đối xứng theo hướng đi (dài phía trước), quét theo vị trí dự đoán 3 s tới; lõi cấm quanh người |
+| `DynamicHumanCritic` | Phạt quỹ đạo MPPI đi qua vùng của người tại cùng thời điểm |
+| `SocialSpeedCritic` | Giảm tốc khi tiến gần người |
+| `PassingSideCritic` | Ngược chiều giữ bên phải, cắt ngang đi vòng phía sau, cùng chiều vượt bên trái |
+
+`social:=false` tắt toàn bộ phần social (baseline: MPPI gốc, người chỉ là vật cản LiDAR).
+
+## Mô phỏng
 
 ```bash
-bash scripts/run_demo.bash                    # level 1, mở Gazebo + RViz
-bash scripts/run_demo.bash world:=level3      # level1 .. level5
+bash scripts/sim/run.bash                     # level 1, mở Gazebo + RViz
+bash scripts/sim/run.bash world:=level3       # level1 .. level5
 ```
 
 Robot tự đi tới GOAL của level. Kết quả của mỗi lần chạy được ghi vào `.runtime/results/mission_*.json`.
@@ -46,8 +71,6 @@ Dừng bằng `Ctrl+C` hoặc đóng cửa sổ Gazebo.
 | 4 | Phòng có bàn ghế, nhóm 3 người đứng và 2 người đi |
 | 5 | Sảnh có cửa 1.2 m, 6 người |
 
-Tham số hay dùng:
-
 | Tham số | Mặc định | Ý nghĩa |
 |---|---|---|
 | `social` | `true` | `false`: chỉ dùng MPPI gốc (baseline) |
@@ -57,23 +80,84 @@ Tham số hay dùng:
 | `gui` / `rviz` | `true` | Tắt cửa sổ Gazebo / RViz |
 | `auto_start` | `true` | `false`: không tự gửi goal |
 
-Ví dụ: `bash scripts/run_demo.bash world:=level5 social:=false gui:=false`
+Ví dụ: `bash scripts/sim/run.bash world:=level5 social:=false gui:=false`
 
-## Benchmark
+Benchmark (social và baseline, không mở GUI), kết quả trong `.runtime/results/benchmark_*.csv`:
 
 ```bash
 source scripts/env.bash
-python3 scripts/run_benchmark.py --levels 1 2 3 --runs 3       # social và baseline, không mở GUI
+python3 scripts/sim/benchmark.py --levels 1 2 3 --runs 3
 ```
 
-Kết quả nằm trong `.runtime/results/benchmark_*.csv`.
-
-## Sinh lại level / URDF
+Sinh lại level / URDF:
 
 ```bash
-python3 src/social_nav_levels/tools/generate_levels.py          # sau khi sửa file mô tả level
-source scripts/env.bash && python3 src/tb4_classic_description/tools/make_turtlebot4_urdf.py
+python3 src/simulation/social_nav_levels/tools/generate_levels.py      # sau khi sửa mô tả level
+source scripts/env.bash && python3 src/simulation/tb4_classic_description/tools/make_turtlebot4_urdf.py
 bash scripts/build.bash
 ```
+
+## Robot thật
+
+TurtleBot 4 `robot1`, Pi `10.11.101.38` (user `ubuntu`), ROS domain 0, Fast DDS discovery server
+trên Pi (`:11811`). Đổi bằng biến môi trường `TB4_ROBOT_IP`, `TB4_NAMESPACE`, `TB4_ROS_DOMAIN_ID`.
+
+```
+Pi (robot/hri, service hri-robot)          PC (social_nav_real)
+  Create 3, RPLIDAR, robot_state_publisher   /robot1/scan ─► leg_tracker ─► people, scan_filtered
+  cmd_vel_mux: giới hạn tốc độ, E-stop,      /robot1/scan ─► AMCL (map) | slam_toolbox
+    collision guard                          Nav2 MPPI + social critics ─► velocity_smoother
+  /robot1/cmd_vel ◄── cmd_vel_mux ◄──────────── /robot1/cmd_vel_nav_smoothed
+```
+
+### Trên Pi (một lần)
+
+Service `hri-robot` chạy bringup phần cứng khi boot. Cập nhật code từ `robot/hri` lên Pi:
+
+```bash
+bash robot/deploy.bash                      # copy + build trên Pi + restart hri-robot
+```
+
+Lần đầu trên Pi: `cd ~/hri && colcon build --symlink-install && bash scripts/robot_service.sh install`.
+
+### Chạy (PC)
+
+```bash
+bash scripts/real/check.bash                # kết nối: scan/odom/TF/đồng hồ/đường vận tốc
+bash scripts/real/run.bash                  # AMCL trên map "room" + leg tracker + Nav2 + RViz
+```
+
+Đặt robot ở gốc map (vị trí bắt đầu quét), chỉnh bằng **2D Pose Estimate** nếu lệch, rồi gửi
+**2D Goal Pose** trong RViz. Luôn để sẵn teleop (`bash scripts/real/teleop.bash`, phím `e` = E-STOP).
+
+| Tham số | Mặc định | Ý nghĩa |
+|---|---|---|
+| `localization` | `amcl` | `slam`: quét map mới; `odom`: không dùng map |
+| `map` | `room` | tên map trong `social_nav_real/maps` hoặc đường dẫn `.yaml` |
+| `initial_pose` | `0,0,0` | pose đầu của AMCL `x,y,yaw` |
+| `social` | `true` | `false`: baseline |
+| `max_speed` | `0.2` | tối đa 0.306 m/s |
+| `social_scale` | `0.6` | kích thước vùng Gauss quanh người so với mô phỏng (1.0) |
+| `social_lethal_radius` | `0.35` | lõi cấm quanh người [m] |
+| `inflation_radius` / `cost_scaling_factor` | `0.35` / `6.0` | vùng an toàn quanh tường |
+
+Tham số leg tracker cho LiDAR thật: `src/real_robot/social_nav_real/config/leg_tracker.yaml`.
+
+### Quét map mới
+
+```bash
+bash scripts/real/run.bash localization:=slam navigation:=false     # terminal 1
+bash scripts/real/teleop.bash                                       # terminal 2: lái chậm, đi vòng kín
+bash scripts/real/save_map.bash room2                               # terminal 3: lưu map
+bash scripts/real/run.bash map:=room2                               # chạy trên map mới
+```
+
+### Ghi chú
+
+- Xem graph: `source scripts/real/env.bash && rqt_graph`. Discovery qua Wi-Fi chậm, có thể mất
+  10–20 s mới đủ node (`ros2 topic list --spin-time 15`).
+- Nếu IP của Pi đổi, khởi động lại `hri-robot`; nếu không `tf_static` / `robot_description`
+  không tới được PC.
+- Trạng thái guard trên Pi: `ssh ubuntu@10.11.101.38 'journalctl -u hri-robot -f -o cat | grep state:'`.
 
 Nguồn gốc mã kế thừa: xem [THIRD_PARTY.md](THIRD_PARTY.md).

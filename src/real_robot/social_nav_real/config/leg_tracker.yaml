@@ -1,0 +1,22 @@
+# Leg tracker on the real TurtleBot 4 (RPLIDAR A1, ~7 Hz, ~0.5 deg steps), loaded by
+# real_robot.launch.py. The defaults in people_tracker are tuned for the clean simulated lidar;
+# real scans add range noise, chair/table legs and SLAM-map imperfections, which showed up as
+# ghost people and jittering velocities (the jitter stretches the social Gaussian).
+/**:
+  ros__parameters:
+    max_range: 3.5            # sim 6.0: beyond ~3.5 m a leg is only 2-3 A1 points
+    map_clearance: 0.25       # sim 0.15: ignore points within 0.25 m of mapped walls/furniture
+    person_clear_radius: 0.4
+    # Leg detection
+    cluster_gap: 0.07         # sim 0.06: tolerate A1 range noise inside one leg
+    min_points: 3             # sim 2: 2-point clusters are mostly noise / thin furniture
+    min_leg_width: 0.04       # sim 0.02: drop very thin objects (cables, chair rods)
+    max_leg_width: 0.20       # sim 0.18: trousers are wider than simulated legs
+    leg_radius: 0.065
+    max_pair_distance: 0.5
+    # Tracking (constant-velocity Kalman filter)
+    gate: 0.6                 # sim 0.8: do not jump to nearby clutter
+    accel_noise: 0.6          # sim 1.0: people accelerate gently -> smoother velocity estimate
+    measurement_noise: 0.12   # sim 0.08: real leg centres jump more between scans
+    confirm_hits: 4           # sim 3: ~0.6 s at 7 Hz before a track becomes a person
+    max_coast: 1.0

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PC Fast DDS profile for the real robot (from phuwcc/turtlebot4_ws fastdds_pc.xml).
+     Humble's service reply waits for the response reader to be discovered; the Fast DDS
+     default of 100 ms expires over Wi-Fi + discovery server during Nav2 startup, so
+     lifecycle change_state calls hang. Only service replies use the "service" profile. -->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <publisher profile_name="service">
+    <qos>
+      <reliability>
+        <kind>RELIABLE</kind>
+        <max_blocking_time><sec>15</sec><nanosec>0</nanosec></max_blocking_time>
+      </reliability>
+    </qos>
+    <historyMemoryPolicy>PREALLOCATED_WITH_REALLOC</historyMemoryPolicy>
+  </publisher>
+</profiles>

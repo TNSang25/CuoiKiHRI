@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Send a Nav2 goal (and optionally set the AMCL initial pose).
+
+    ros2 run hri_control send_goal X Y YAW_DEG [--init X Y YAW_DEG] [--slam] \
+        --ros-args -r __ns:=/robot1
+
+--init : publish initialpose first (localization mode, robot must be still)
+--slam : don't wait for AMCL (navigating while slam_toolbox is mapping)
+"""
+import argparse
+import math
+import sys
+
+import rclpy
+from geometry_msgs.msg import PoseStamped
+from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
+
+
+def pose(nav, x, y, yaw_deg):
+    p = PoseStamped()
+    p.header.frame_id = 'map'
+    p.header.stamp = nav.get_clock().now().to_msg()
+    p.pose.position.x, p.pose.position.y = x, y
+    p.pose.orientation.z = math.sin(math.radians(yaw_deg) / 2)
+    p.pose.orientation.w = math.cos(math.radians(yaw_deg) / 2)
+    return p
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('x', type=float)
+    parser.add_argument('y', type=float)
+    parser.add_argument('yaw_deg', type=float)
+    parser.add_argument('--init', nargs=3, type=float, metavar=('X', 'Y', 'YAW_DEG'))
+    parser.add_argument('--slam', action='store_true')
+    args = parser.parse_args(rclpy.utilities.remove_ros_args(sys.argv)[1:])
+
+    rclpy.init()
+    probe = rclpy.create_node('send_goal_probe')
+    ns = probe.get_namespace()
+    probe.destroy_node()
+    nav = BasicNavigator(node_name='send_goal', namespace=ns)
+    if args.init:
+        nav.setInitialPose(pose(nav, *args.init))
+    if args.slam:
+        # slam_toolbox is not a lifecycle node: only wait for bt_navigator.
+        nav._waitForNodeToActivate('bt_navigator')
+    else:
+        nav.waitUntilNav2Active(localizer='amcl')
+    nav.goToPose(pose(nav, args.x, args.y, args.yaw_deg))
+    try:
+        while not nav.isTaskComplete():
+            fb = nav.getFeedback()
+            if fb:
+                print(f'\rremaining {fb.distance_remaining:.2f} m   ', end='', flush=True)
+    except KeyboardInterrupt:
+        nav.cancelTask()
+        print('\ncanceled')
+    result = nav.getResult()
+    print('\n' + {TaskResult.SUCCEEDED: 'SUCCEEDED', TaskResult.CANCELED: 'CANCELED',
+                  TaskResult.FAILED: 'FAILED'}.get(result, str(result)))
+    nav.destroy_node()
+    rclpy.shutdown()
+    sys.exit(0 if result == TaskResult.SUCCEEDED else 1)
+
+
+if __name__ == '__main__':
+    main()

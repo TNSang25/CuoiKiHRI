@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Save the current SLAM map as <name>.yaml/.pgm and the slam_toolbox pose graph
+(<name>.posegraph/.data, usable to continue mapping later).
+
+    ros2 run hri_control save_map ~/hri/maps/room --ros-args -r __ns:=/robot1
+"""
+import os
+import subprocess
+import sys
+
+import rclpy
+from slam_toolbox.srv import SerializePoseGraph
+
+
+def main():
+    args = rclpy.utilities.remove_ros_args(sys.argv)[1:]
+    if len(args) != 1:
+        sys.exit(__doc__)
+    path = os.path.abspath(os.path.expanduser(args[0]))
+    path = path[:-5] if path.endswith('.yaml') else path
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    rclpy.init()
+    node = rclpy.create_node('save_map_cli')
+    ns = node.get_namespace().rstrip('/')
+    map_topic = f'{ns}/map'
+
+    print(f'[1/2] map_saver_cli: {map_topic} -> {path}.yaml/.pgm', flush=True)
+    rc = subprocess.call([
+        'ros2', 'run', 'nav2_map_server', 'map_saver_cli', '-f', path, '-t', map_topic,
+        '--ros-args', '-p', 'map_subscribe_transient_local:=true', '-p', 'save_map_timeout:=10.0',
+        '-r', f'__ns:={ns or "/"}'])
+    if rc != 0:
+        node.destroy_node()
+        rclpy.shutdown()
+        sys.exit(f'map_saver_cli failed ({rc}). Is SLAM running in namespace "{ns}"?')
+
+    print(f'[2/2] slam_toolbox serialize_map -> {path}.posegraph')
+    client = node.create_client(SerializePoseGraph, 'slam_toolbox/serialize_map')
+    if client.wait_for_service(timeout_sec=5.0):
+        future = client.call_async(SerializePoseGraph.Request(filename=path))
+        rclpy.spin_until_future_complete(node, future, timeout_sec=30.0)
+        ok = future.result() is not None and future.result().result == 0
+        print('pose graph saved' if ok else 'pose graph NOT saved (map yaml/pgm is fine)')
+    else:
+        print('slam_toolbox/serialize_map not available; skipped pose graph')
+    node.destroy_node()
+    rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()

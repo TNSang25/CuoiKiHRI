@@ -1,0 +1,19 @@
+[Unit]
+Description=HRI TurtleBot 4 hardware bringup (hri_bringup robot.launch.py)
+Wants=network-online.target
+After=network-online.target
+Conflicts=turtlebot4.service tb4-hardware.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=ubuntu
+ExecStart=/usr/bin/bash -c 'source /opt/ros/humble/setup.bash && source /etc/turtlebot4/setup.bash && source /home/ubuntu/hri/install/setup.bash && exec ros2 launch hri_bringup robot.launch.py'
+Restart=on-failure
+RestartSec=10
+KillMode=control-group
+KillSignal=SIGINT
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

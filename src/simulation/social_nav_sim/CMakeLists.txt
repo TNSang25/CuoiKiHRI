@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.16)
+project(social_nav_sim)
+find_package(ament_cmake REQUIRED)
+install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
+foreach(script wait_world robot_mission human_markers check_simulation)
+  install(PROGRAMS scripts/${script}.py DESTINATION lib/${PROJECT_NAME} RENAME ${script})
+endforeach()
+ament_package()

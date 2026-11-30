@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>social_nav_real</name>
+  <version>0.2.0</version>
+  <description>PC side of social navigation on the real TurtleBot 4 (Pi runs robot/hri): SLAM or AMCL, LiDAR leg tracker, Nav2 with social critics, RViz, connection check and saved maps.</description>
+  <maintainer email="cuoikihri@example.com">CuoiKiHRI</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <exec_depend>social_nav_bringup</exec_depend>
+  <exec_depend>people_tracker</exec_depend>
+  <exec_depend>slam_toolbox</exec_depend>
+  <exec_depend>nav2_amcl</exec_depend>
+  <exec_depend>nav2_map_server</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>tf2_msgs</exec_depend>
+  <!-- meshes for the robot model the Pi publishes (scripts/prepare_deps.py fetches them) -->
+  <exec_depend>turtlebot4_description</exec_depend>
+  <exec_depend>irobot_create_description</exec_depend>
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

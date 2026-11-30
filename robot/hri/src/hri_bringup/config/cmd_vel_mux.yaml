@@ -1,0 +1,25 @@
+# hri_control/cmd_vel_mux: the ONLY node that publishes to <ns>/cmd_vel.
+# Inputs are listed from highest to lowest priority.
+cmd_vel_mux:
+  ros__parameters:
+    input_names:    ["joy",         "teleop",         "nav"]
+    input_topics:   ["cmd_vel_joy", "cmd_vel_teleop", "cmd_vel_nav_smoothed"]
+    input_timeouts: [0.5,           0.5,              0.5]
+    output_topic: cmd_vel
+    rate: 20.0
+    max_linear: 0.30        # m/s  (TB4 hardware max is 0.306)
+    max_angular: 1.9        # rad/s
+    # Scan-based collision guard (applies to every input, including Nav2)
+    collision_guard: true
+    scan_topic: scan
+    base_frame: base_link
+    robot_radius: 0.18      # m
+    corridor_margin: 0.05   # m, added to robot_radius on each side
+    stop_distance: 0.08     # m of clearance from robot edge -> linear speed 0 (was 0.10)
+    slow_distance: 0.30     # m of clearance -> linear speed scaled down from here (was 0.45;
+                            # wider than Nav2 inflation, it fought the planner)
+    scan_timeout: 0.5       # s; stale scan blocks linear motion (rotation still allowed)
+    # Anti-jerk filtering of the guard (see cmd_vel_mux.cpp):
+    guard_min_points: 3       # clearance = 3rd closest corridor point (ignore single noisy rays)
+    guard_hysteresis: 0.03    # m; a blocked direction unblocks only beyond stop_distance + this
+    guard_release_rate: 1.0   # speed scale recovers at most 1.0 per second (drops immediately)

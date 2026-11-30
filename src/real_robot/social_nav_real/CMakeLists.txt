@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(social_nav_real)
+find_package(ament_cmake REQUIRED)
+install(DIRECTORY launch config maps DESTINATION share/${PROJECT_NAME})
+install(PROGRAMS scripts/check_robot.py DESTINATION lib/${PROJECT_NAME} RENAME check_robot)
+ament_package()
