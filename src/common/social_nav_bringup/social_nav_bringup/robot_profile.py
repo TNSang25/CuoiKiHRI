@@ -20,7 +20,32 @@ ARGUMENTS = {
     'social_lethal_radius': ('0.35', 'Lethal core around each person, local costmap [m]'),
     'inflation_radius': ('0.35', 'Safety zone around walls [m]'),
     'cost_scaling_factor': ('6.0', 'Wall cost decay; higher = thinner zone'),
+    'predictive_replan': ('true', 'Global planner avoids the predicted path of each person '
+                                  '(re-plans behind crossing people); false: people-blind global path'),
+    'replan_rate': ('10.0', 'Global path re-planning rate [Hz] (Nav2 default 1 Hz)'),
 }
+
+# Global replanning around predicted people (predictive_replan): the band each walking person
+# will sweep in the next PREDICTION_HORIZON seconds gets a soft core of half-width
+# PREDICTION_CORE_RADIUS, so NavFn routes behind a crossing person instead of across their way.
+# (A lethal 4 s band was tried and did worse in simulation: it often left no path at all.)
+PREDICTION_HORIZON = 3.0       # s
+PREDICTION_CORE_RADIUS = 0.4   # m
+MAX_GLOBAL_COSTMAP_RATE = 10.0  # Hz; the global costmap follows replan_rate up to this
+
+
+def behavior_tree(rate):
+    """navigate_to_pose.xml with the global path re-planned at `rate` Hz (a generated copy)."""
+    import tempfile
+    source = config_path('navigate_to_pose.xml').read_text()
+    marker = '<RateController hz="4.0">'
+    if marker not in source:
+        raise ValueError(f'navigate_to_pose.xml must contain {marker}')
+    folder = Path(tempfile.gettempdir()) / 'social_nav_bt'
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f'navigate_to_pose_{rate:g}hz.xml'
+    target.write_text(source.replace(marker, f'<RateController hz="{rate:g}">'))
+    return target
 
 
 def config_path(name):
@@ -66,10 +91,15 @@ def apply(nav, arg, scan_topic, use_sim_time, people_free_scan=None):
                                            'movement_time_allowance': 30.0})
     controller['failure_tolerance'] = 1.0
     nav['behavior_server']['ros__parameters']['transform_tolerance'] = 0.5
+    replan_rate = float(arg('replan_rate'))
+    if not 0.5 <= replan_rate <= 20.0:
+        raise ValueError('replan_rate must be in [0.5, 20] Hz')
     nav['bt_navigator']['ros__parameters'].update({
         'transform_tolerance': 0.5,
-        # Recoveries clear the costmaps and wait: no Spin/BackUp next to people.
-        'default_nav_to_pose_bt_xml': str(config_path('navigate_to_pose.xml'))})
+        # Recoveries clear the costmaps and wait: no Spin/BackUp next to people. The global path
+        # is re-planned at replan_rate so it follows the people's predicted paths at once.
+        'default_nav_to_pose_bt_xml': str(behavior_tree(replan_rate))})
+    nav['planner_server']['ros__parameters']['expected_planner_frequency'] = replan_rate
     nav['velocity_smoother'] = {'ros__parameters': {
         'use_sim_time': use_sim_time, 'smoothing_frequency': 20.0, 'scale_velocities': False,
         'feedback': 'OPEN_LOOP', 'max_velocity': [max_speed, 0.0, wz_max],
@@ -110,4 +140,23 @@ def apply(nav, arg, scan_topic, use_sim_time, people_free_scan=None):
             'topic': people_free_scan if social and people_free_scan else scan_topic,
             'inf_is_valid': True,
             'raytrace_max_range': 6.0, 'obstacle_max_range': 5.5})
+
+    # Predictive global replanning. The global costmap has no people otherwise (its scan has the
+    # tracked people removed), so NavFn planned straight through a crossing or standing person and
+    # MPPI had to fight the path critics to go around (cutting in front, or jittering in place).
+    if social and is_true(arg('predictive_replan')):
+        global_params = nav['global_costmap']['global_costmap']['ros__parameters']
+        if 'social_layer' not in global_params['plugins']:
+            plugins = global_params['plugins']
+            plugins.insert(plugins.index('inflation_layer'), 'social_layer')
+        # A new prediction reaches the planner within one costmap + one planning period.
+        global_params['update_frequency'] = min(replan_rate, MAX_GLOBAL_COSTMAP_RATE)
+        global_params['social_layer'].update({
+            'enabled': True,
+            'prediction_horizon': PREDICTION_HORIZON, 'prediction_step': 0.25,
+            # A core around every predicted position: a band in front of a walking person, a disc
+            # around a standing one. Soft (252 < inscribed 253): very expensive but never a wall,
+            # so the planner cannot be boxed in when a person stands next to the robot or goal.
+            'lethal_on_prediction': True, 'lethal_radius': PREDICTION_CORE_RADIUS,
+            'core_cost': 252.0, 'robot_clear_radius': 0.0})
     return nav

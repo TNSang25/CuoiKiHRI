@@ -28,6 +28,10 @@ from social_nav_bringup import robot_profile
 from social_nav_bringup.robot_profile import MAX_HARDWARE_SPEED
 
 TOPIC_KEYS = ('topic', 'people_topic', 'odom_topic', 'scan_topic')
+# Lifecycle bond heartbeat limit [s]. Every PC node is discovered through the Pi's discovery
+# server over Wi-Fi; 10 s was sometimes too short ("controller_server was unable to be reached
+# ... by bond" aborted the whole Nav2 bringup although the node was active).
+BOND_TIMEOUT = 30.0
 
 
 def namespaced(node, ns):
@@ -107,7 +111,8 @@ def localization_nodes(arg, wall):
                               'initial_pose': {'x': x, 'y': y, 'z': 0.0, 'yaw': yaw}}]),
             Node(package='nav2_lifecycle_manager', executable='lifecycle_manager',
                  name='lifecycle_manager_localization', output='screen',
-                 parameters=[{**wall, 'autostart': True, 'node_names': ['map_server', 'amcl']}]),
+                 parameters=[{**wall, 'autostart': True, 'node_names': ['map_server', 'amcl'],
+                              'bond_timeout': BOND_TIMEOUT}]),
         ]
     if localization == 'odom':
         return [Node(package='tf2_ros', executable='static_transform_publisher', name='map_to_odom',
@@ -116,7 +121,13 @@ def localization_nodes(arg, wall):
 
 
 def launch_real_robot(context):
+    people = LaunchConfiguration('people').perform(context)
+
     def arg(name):
+        # Without people detection the social layer/critics have no input: plain Nav2 baseline,
+        # and robot_profile then gives the costmaps the raw scan (people = LiDAR obstacles).
+        if name == 'social' and people == 'none':
+            return 'false'
         return LaunchConfiguration(name).perform(context)
 
     common = Path(get_package_share_directory('social_nav_bringup'))
@@ -137,7 +148,7 @@ def launch_real_robot(context):
     nav_params = str(nav_params)
 
     leg_tracker = Node(package='people_tracker', executable='leg_tracker', name='leg_tracker',
-                       output='screen',
+                       output='screen', condition=IfCondition(str(people == 'leg_tracker')),
                        parameters=[arg('leg_tracker_params') or str(robot_profile.config_path('leg_tracker.yaml')),
                                    wall])
 
@@ -161,7 +172,7 @@ def launch_real_robot(context):
              output='screen', parameters=[nav_params], condition=nav_enabled),
         Node(package='nav2_lifecycle_manager', executable='lifecycle_manager',
              name='lifecycle_manager_navigation', output='screen', condition=nav_enabled,
-             parameters=[{**wall, 'autostart': True, 'node_names': nav_nodes, 'bond_timeout': 10.0}]),
+             parameters=[{**wall, 'autostart': True, 'node_names': nav_nodes, 'bond_timeout': BOND_TIMEOUT}]),
     ]
 
     # Shared RViz layout with every absolute topic moved under /<ns>.
@@ -195,6 +206,8 @@ def generate_launch_description():
         DeclareLaunchArgument('initial_pose', default_value='0.0,0.0,0.0',
                               description='AMCL initial pose x,y,yaw in the map'),
         DeclareLaunchArgument('navigation', default_value='true', description='Run Nav2'),
+        DeclareLaunchArgument('people', default_value='leg_tracker', choices=['leg_tracker', 'none'],
+                              description='none: no leg tracker, traditional Nav2 (implies social:=false)'),
         *[DeclareLaunchArgument(name, default_value=default, description=text)
           for name, (default, text) in robot_profile.ARGUMENTS.items()],
         DeclareLaunchArgument('leg_tracker_params', default_value='',

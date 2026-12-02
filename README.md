@@ -29,7 +29,7 @@ robot/hri/                   code chạy trên Raspberry Pi của robot (không 
 scripts/
   build.bash  env.bash  prepare_deps.py
   sim/        run.bash  benchmark.py
-  real/       env.bash  run.bash  check.bash  save_map.bash  teleop.bash
+  real/       env.bash  run.bash  run_baseline.bash  check.bash  save_map.bash  teleop.bash
 ```
 
 ## Cài đặt và build (PC)
@@ -49,7 +49,8 @@ bash scripts/build.bash
 | `SocialLayer` | Vùng Gauss bất đối xứng theo hướng đi (dài phía trước), quét theo vị trí dự đoán 3 s tới; lõi cấm quanh người |
 | `DynamicHumanCritic` | Phạt quỹ đạo MPPI đi qua vùng của người tại cùng thời điểm |
 | `SocialSpeedCritic` | Giảm tốc khi tiến gần người |
-| `CrossBehindCritic` | Không cắt ngang trước mặt người: người đi cắt qua đường thì robot đi vòng phía sau |
+| `CrossBehindCritic` | Chấm điểm theo thứ tự băng qua đường người: đi sau người hoặc chờ thì không phạt, cắt ngay trước mặt người thì phạt nặng; băng qua khi người còn xa (> 2 m) không phạt |
+| Global planner dự đoán | Global costmap có dải quỹ đạo 3 s tới của mỗi người (vòng tròn nếu người đứng yên); NavFn lập lại đường 10 Hz nên vòng ra sau người cắt ngang và vòng qua người đứng chắn |
 
 `social:=false` tắt toàn bộ phần social (baseline: MPPI gốc, người chỉ là vật cản LiDAR).
 
@@ -140,8 +141,24 @@ bash scripts/real/run.bash                  # AMCL trên map "room" + leg tracke
 | `social_scale` | `0.6` | kích thước vùng Gauss quanh người so với mô phỏng (1.0) |
 | `social_lethal_radius` | `0.35` | lõi cấm quanh người [m] |
 | `inflation_radius` / `cost_scaling_factor` | `0.35` / `6.0` | vùng an toàn quanh tường |
+| `predictive_replan` | `true` | global planner tránh quỹ đạo dự đoán 3 s của người (lập đường vòng ra sau người cắt ngang, vòng qua người đứng chắn) |
+| `replan_rate` | `10` | tần số lập lại đường toàn cục [Hz] (global costmap cập nhật cùng tần số) |
+| `people` | `leg_tracker` | `none`: không leg tracker (Nav2 truyền thống, như `run_baseline.bash`) |
 
-Tham số leg tracker cho LiDAR thật: `src/real_robot/social_nav_real/config/leg_tracker.yaml`.
+Tham số leg tracker cho LiDAR thật: `src/common/social_nav_bringup/config/leg_tracker.yaml`.
+
+### So sánh với Nav2 truyền thống
+
+```bash
+bash scripts/real/run.bash                  # social: leg tracker + social layer + social critics
+bash scripts/real/run_baseline.bash         # Nav2 truyền thống: không leg tracker, người = vật cản LiDAR
+```
+
+Hai chế độ dùng chung profile TurtleBot 4 (`robot_profile`), map, AMCL, MPPI, behavior tree và giới
+hạn tốc độ; chỉ khác phần liên quan tới người. Chạy cùng goal và cùng kịch bản người đi để so sánh.
+Các tham số `map`, `initial_pose`, `max_speed`, `inflation_radius`, `localization`, `rviz` truyền
+giống nhau cho cả hai script. (`run.bash social:=false` cũng là MPPI thuần nhưng vẫn chạy leg tracker;
+`run_baseline.bash` = `run.bash people:=none`.)
 
 ### Quét map mới
 

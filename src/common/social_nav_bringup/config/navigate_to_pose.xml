@@ -4,12 +4,14 @@
   move the robot: the stock Spin 1.57 rad / BackUp 0.30 m made the robot turn back and forth
   next to people whenever the controller reported "Failed to make progress". Here a failure
   clears the costmaps (stale person / ghost obstacles) and waits for people to move on.
+  The global path is re-planned at 4 Hz (Nav2 default 1 Hz) so it follows the predicted paths
+  of people in the global costmap (robot_profile predictive_replan) without a 1 s lag.
 -->
 <root main_tree_to_execute="MainTree">
   <BehaviorTree ID="MainTree">
     <RecoveryNode number_of_retries="10" name="NavigateRecovery">
       <PipelineSequence name="NavigateWithReplanning">
-        <RateController hz="1.0">
+        <RateController hz="4.0">
           <RecoveryNode number_of_retries="2" name="ComputePathToPose">
             <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"/>
             <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
