@@ -2,10 +2,12 @@
 <package format="3">
   <name>social_nav_bringup</name>
   <version>0.2.0</version>
-  <description>Navigation configuration shared by the simulation and the real TurtleBot 4: Nav2 (MPPI + social critics + social costmap layer) parameters and the RViz layout.</description>
+  <description>Navigation shared by the simulation and the real TurtleBot 4: Nav2 (MPPI + social critics + social costmap layer) parameters, the TurtleBot 4 profile (robot_profile.py), leg tracker parameters, recovery behavior tree and RViz layout.</description>
   <maintainer email="cuoikihri@example.com">CuoiKiHRI</maintainer>
   <license>MIT</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
+  <exec_depend>ament_index_python</exec_depend>
   <exec_depend>social_nav_plugins</exec_depend>
   <exec_depend>nav2_controller</exec_depend>
   <exec_depend>nav2_planner</exec_depend>

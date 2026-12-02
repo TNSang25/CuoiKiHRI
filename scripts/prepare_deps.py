@@ -12,7 +12,8 @@ root.mkdir(parents=True, exist_ok=True)
 result = subprocess.run(
     ['apt-get', '-s', 'install', 'ros-humble-behaviortree-cpp',
      'ros-humble-gazebo-ros-pkgs', 'libgazebo-dev',
-     'ros-humble-turtlebot4-description', 'ros-humble-irobot-create-description'],
+     'ros-humble-turtlebot4-description', 'ros-humble-irobot-create-description',
+     'ros-humble-libg2o'],   # g2o: TEB baseline
     check=True, text=True, capture_output=True)
 packages = [line.split()[1] for line in result.stdout.splitlines() if line.startswith('Inst ')]
 (deps / 'apt-packages.txt').write_text('\n'.join(packages) + '\n')

@@ -5,10 +5,10 @@
 # Method (social:=true, default): MPPI + social costmap layer + social critics.
 #   People come from /people (people_tracker: LiDAR leg tracker, or simulator ground truth).
 #   social_layer        velocity-aligned asymmetric Gaussian swept along p0 + v t,
-#                       lethal within 0.45 m of the person's current position.
+#                       a high (non-lethal) core within lethal_radius of the person's position.
 #   DynamicHumanCritic  per sampled trajectory: sum_t sum_people Gaussian(p_robot(t) - (p0 + v t)).
 #   SocialSpeedCritic   limits the approach speed towards nearby people.
-#   PassingSideCritic   commits early to a conventional passing side.
+#   CrossBehindCritic   does not cut in front of people crossing the robot's path.
 # Baseline (social:=false): the launch file disables all of them; people are only lidar obstacles.
 
 bt_navigator:
@@ -65,20 +65,18 @@ controller_server:
         trajectory_step: 5
         time_step: 3
       critics: ["ConstraintCritic", "CostCritic", "DynamicHumanCritic", "SocialSpeedCritic",
-                "PassingSideCritic", "GoalCritic",
+                "CrossBehindCritic", "GoalCritic",
                 "GoalAngleCritic", "PathAlignCritic", "PathFollowCritic", "PathAngleCritic",
                 "PreferForwardCritic"]
-      PassingSideCritic:
-        # Commit early to a conventional side: oncoming -> keep right (person on the robot's
-        # left), crossing -> pass behind, same direction -> overtake on the left. At the closest
-        # approach (if < pass_distance) the clearance c on that side costs
-        # cost_weight * clamp((pass_offset - c) / pass_offset, 0, 2): 1 head-on, 2 wrong side.
+      CrossBehindCritic:
+        # Pass behind people who cross the robot's path (45-135 deg to its heading). At the
+        # closest approach (if < pass_distance) the distance c behind the person costs
+        # cost_weight * clamp((pass_offset - c) / pass_offset, 0, 2): 2 when cutting in front.
         enabled: true
         people_topic: /people
-        keep_side: "right"
         cost_weight: 10.0
         pass_distance: 2.0
-        pass_offset: 0.7              # 0.9 was unreachable in the 2.5 m corridor (robot hesitated)
+        pass_offset: 0.7            
         min_speed: 0.2
         max_distance: 6.0
         max_age: 1.0
@@ -141,7 +139,10 @@ controller_server:
         cost_power: 1
         cost_weight: 10.0              # Nav2 default 3.81 let path-tracking critics dominate
         critical_cost: 300.0
-        consider_footprint: false
+        # Collision = the real footprint touches a lethal cell. With false (centre in the
+        # inscribed zone = collision) a robot that ended up ~0.2 m from a furniture corner had
+        # every trajectory, even backing out, "in collision" and froze until Nav2 aborted.
+        consider_footprint: true
         collision_cost: 1000000.0
         near_goal_distance: 0.5
         trajectory_point_step: 2
@@ -182,7 +183,9 @@ local_costmap:
       width: 7                        # holds the 4.5 s MPPI look-ahead
       height: 7
       resolution: 0.05
-      robot_radius: 0.175
+      # TurtleBot 4 base (r = 0.175 m) as a 16-gon: MPPI's CostCritic needs a polygon footprint
+      # to check collisions with the real outline (consider_footprint).
+      footprint: "[[0.175, 0.000], [0.162, 0.067], [0.124, 0.124], [0.067, 0.162], [0.000, 0.175], [-0.067, 0.162], [-0.124, 0.124], [-0.162, 0.067], [-0.175, 0.000], [-0.162, -0.067], [-0.124, -0.124], [-0.067, -0.162], [-0.000, -0.175], [0.067, -0.162], [0.124, -0.124], [0.162, -0.067]]"
       always_send_full_costmap: true
       plugins: ["obstacle_layer", "social_layer", "inflation_layer"]
       obstacle_layer:
@@ -212,8 +215,10 @@ local_costmap:
         decay_time: 3.0               # weight exp(-t / decay_time) on the prediction at time t
         prediction_horizon: 3.0       # sweep p0 + v t for t in [0, 3] s
         prediction_step: 0.5
-        lethal_radius: 0.45           # lethal within 0.45 m of the current position
-        lethal_on_prediction: false   # true: also lethal around every predicted position
+        lethal_radius: 0.45           # core within 0.45 m of the current position
+        core_cost: 252.0              # soft core: 254 (lethal) boxed the robot in when a person
+                                      # stood next to it (every MPPI trajectory "in collision")
+        lethal_on_prediction: false   # true: also a core around every predicted position
         max_cost: 200.0               # Gaussian peak (252 froze the robot near people)
         cutoff: 0.05
         max_age: 1.0

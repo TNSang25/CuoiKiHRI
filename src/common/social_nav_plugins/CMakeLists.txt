@@ -25,7 +25,7 @@ ament_target_dependencies(social_layer ${dependencies})
 # The Humble MPPI controller is built with xsimd-backed xtensor and AVX2 (32-byte aligned
 # tensors); critics share xtensor types with it, so they must use the same configuration.
 add_library(social_critics SHARED src/dynamic_human_critic.cpp src/social_speed_critic.cpp
-  src/passing_side_critic.cpp)
+  src/cross_behind_critic.cpp)
 target_include_directories(social_critics PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include>)
 target_compile_definitions(social_critics PRIVATE XTENSOR_USE_XSIMD)
@@ -46,11 +46,11 @@ if(BUILD_TESTING)
   ament_add_gtest(test_social_model test/test_social_model.cpp)
   target_link_libraries(test_social_model social_layer)
   ament_target_dependencies(test_social_model ${dependencies})
-  ament_add_gtest(test_passing_side test/test_passing_side.cpp)
-  target_compile_definitions(test_passing_side PRIVATE XTENSOR_USE_XSIMD)
-  target_compile_options(test_passing_side PRIVATE -mavx2 -mfma)
-  target_link_libraries(test_passing_side social_critics)
-  ament_target_dependencies(test_passing_side ${dependencies})
+  ament_add_gtest(test_cross_behind test/test_cross_behind.cpp)
+  target_compile_definitions(test_cross_behind PRIVATE XTENSOR_USE_XSIMD)
+  target_compile_options(test_cross_behind PRIVATE -mavx2 -mfma)
+  target_link_libraries(test_cross_behind social_critics)
+  ament_target_dependencies(test_cross_behind ${dependencies})
 endif()
 
 ament_export_include_directories(include)

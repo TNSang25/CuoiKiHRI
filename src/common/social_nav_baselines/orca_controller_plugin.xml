@@ -1,0 +1,7 @@
+<class_libraries>
+  <library path="orca_controller">
+    <class type="social_nav_baselines::OrcaController" base_class_type="nav2_core::Controller">
+      <description>ORCA (van den Berg et al., 2011) among tracked people for a differential-drive robot (baseline).</description>
+    </class>
+  </library>
+</class_libraries>

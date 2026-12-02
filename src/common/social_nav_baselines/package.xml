@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>social_nav_baselines</name>
+  <version>0.1.0</version>
+  <description>Baselines for comparison with the social MPPI method: ORCA controller plugin for Nav2, and the people-to-obstacles bridge (constant velocity or Social GAN prediction) for TEB / MP-TEB.</description>
+  <maintainer email="cuoikihri@example.com">CuoiKiHRI</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_lifecycle</depend>
+  <depend>pluginlib</depend>
+  <depend>nav2_core</depend>
+  <depend>nav2_costmap_2d</depend>
+  <depend>nav2_util</depend>
+  <depend>nav_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>tf2_ros</depend>
+  <depend>social_nav_msgs</depend>
+  <depend>social_nav_plugins</depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>costmap_converter_msgs</exec_depend>
+  <!-- Social GAN (people_obstacles mode:=sgan) also needs PyTorch (pip3 install, user site) -->
+  <test_depend>ament_cmake_gtest</test_depend>
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

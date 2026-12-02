@@ -7,6 +7,8 @@
   <license>MIT</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
   <exec_depend>social_nav_bringup</exec_depend>
+  <exec_depend>hri_control</exec_depend>
+  <exec_depend>social_nav_baselines</exec_depend>
   <exec_depend>social_nav_msgs</exec_depend>
   <exec_depend>human_agents</exec_depend>
   <exec_depend>human_gazebo</exec_depend>

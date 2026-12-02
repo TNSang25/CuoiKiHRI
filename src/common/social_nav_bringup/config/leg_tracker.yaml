@@ -1,5 +1,5 @@
-# Leg tracker on the real TurtleBot 4 (RPLIDAR A1, ~7 Hz, ~0.5 deg steps), loaded by
-# real_robot.launch.py. The defaults in people_tracker are tuned for the clean simulated lidar;
+# Leg tracker tuned on the real TurtleBot 4 (RPLIDAR A1, ~7 Hz, ~0.5 deg steps), loaded by
+# real_robot.launch.py and simulation.launch.py. The people_tracker defaults suit a clean lidar;
 # real scans add range noise, chair/table legs and SLAM-map imperfections, which showed up as
 # ghost people and jittering velocities (the jitter stretches the social Gaussian).
 /**:

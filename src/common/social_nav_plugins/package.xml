@@ -2,7 +2,7 @@
 <package format="3">
   <name>social_nav_plugins</name>
   <version>0.1.0</version>
-  <description>Nav2 social navigation plugins: velocity-aware social costmap layer and MPPI critics (dynamic human, social speed, passing side).</description>
+  <description>Nav2 social navigation plugins: velocity-aware social costmap layer and MPPI critics (dynamic human, social speed, cross behind).</description>
   <maintainer email="cuoikihri@example.com">CuoiKiHRI</maintainer>
   <license>MIT</license>
   <buildtool_depend>ament_cmake</buildtool_depend>

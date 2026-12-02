@@ -3,8 +3,8 @@
     <class type="mppi::critics::DynamicHumanCritic" base_class_type="mppi::critics::CriticFunction">
       <description>Penalises sampled trajectories that come close to people's constant-velocity predictions.</description>
     </class>
-    <class type="mppi::critics::PassingSideCritic" base_class_type="mppi::critics::CriticFunction">
-      <description>Commits early to a conventional passing side (keep right, pass behind crossing people).</description>
+    <class type="mppi::critics::CrossBehindCritic" base_class_type="mppi::critics::CriticFunction">
+      <description>Does not cut in front of people crossing the robot's path (passes behind them).</description>
     </class>
     <class type="mppi::critics::SocialSpeedCritic" base_class_type="mppi::critics::CriticFunction">
       <description>Penalises speed above a limit that shrinks near people's predicted positions.</description>

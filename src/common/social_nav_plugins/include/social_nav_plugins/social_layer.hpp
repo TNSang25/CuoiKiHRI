@@ -34,6 +34,7 @@ public:
   double prediction_horizon{2.0};   // s
   double prediction_step{0.25};     // s
   double lethal_radius{0.45};       // m around the current position
+  double core_cost{254.0};          // cost of that core: 254 lethal (hard), <= 252 soft
   bool lethal_on_prediction{false};
   double max_cost{252.0};           // peak of the Gaussian (below inscribed = 253)
   double cutoff{0.02};              // ignore Gaussian values below this

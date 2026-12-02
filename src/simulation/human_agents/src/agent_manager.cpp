@@ -1404,10 +1404,29 @@ void AgentManager::computeForces(int id)
   {
     // Walking people only steer around the robot when configured to; otherwise the robot
     // alone is responsible for avoiding them (bodies still never interpenetrate).
+    // humans_yield_to_robot: everybody treats the robot as another person.
+    // Impassive behaviour: this person walks around the robot as around a static obstacle
+    // (used for the level 5 door crosser, which would otherwise walk into a robot waiting
+    // in the doorway). The robot is added for this computation only, so it never piles up.
+    auto & self = agents_[id].sfmAgent;
+    const bool impassive = robot_initialized_ && !humans_yield_to_robot_ &&
+      agents_[id].behavior.type == social_nav_msgs::msg::AgentBehavior::BEH_IMPASSIVE;
     if (humans_yield_to_robot_) {
       otherAgents.push_back(robot_.sfmAgent);
+    } else if (impassive) {
+      // Social Force obstacles are points: use the point of the robot's outline closest to
+      // the person, so the robot's radius is respected.
+      const double rx = robot_.sfmAgent.position.getX(), ry = robot_.sfmAgent.position.getY();
+      const double dx = self.position.getX() - rx, dy = self.position.getY() - ry;
+      const double d = std::max(std::hypot(dx, dy), 1e-6);
+      const double edge = std::min(robot_.sfmAgent.radius, 0.9 * d);
+      ob.set(rx + edge * dx / d, ry + edge * dy / d);
+      self.obstacles1.push_back(ob);
     }
-    sfm::SFM.computeForces(agents_[id].sfmAgent, otherAgents);
+    sfm::SFM.computeForces(self, otherAgents);
+    if (impassive) {
+      self.obstacles1.pop_back();
+    }
   }
 
   bool compute = false;

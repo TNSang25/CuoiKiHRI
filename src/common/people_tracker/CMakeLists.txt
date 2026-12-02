@@ -28,7 +28,7 @@ ament_target_dependencies(leg_tracker rclcpp social_nav_msgs sensor_msgs nav_msg
   visualization_msgs tf2 tf2_ros)
 
 add_executable(people_adapter src/people_adapter.cpp)
-ament_target_dependencies(people_adapter rclcpp social_nav_msgs)
+ament_target_dependencies(people_adapter rclcpp social_nav_msgs sensor_msgs tf2 tf2_ros)
 
 install(TARGETS leg_tracking ARCHIVE DESTINATION lib LIBRARY DESTINATION lib RUNTIME DESTINATION bin)
 install(TARGETS leg_tracker people_adapter DESTINATION lib/${PROJECT_NAME})

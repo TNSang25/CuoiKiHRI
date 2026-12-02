@@ -20,3 +20,24 @@ Metadata maintainer dùng email example.com làm chỗ điền; hãy cập nhậ
 Phần robot thật (`social_nav_real`, `robot/hri`) tham khảo cấu hình đã chạy được của turtlebot4_ws: bố trí
 namespace/TF và discovery server, profile Fast DDS cho service reply (`fastdds_pc.xml`), bringup phần cứng
 trên Pi và mux vận tốc. Mã trong hai thư mục này được viết lại cho workspace CuoiKiHRI.
+
+## Baseline để so sánh
+
+- `src/third_party/teb_local_planner`: [teb_local_planner](https://github.com/rst-tu-dortmund/teb_local_planner)
+  nhánh `humble-devel`, commit `630a22e88dc9fd45be726a762edbb5b776bef231` (BSD-3-Clause, Christoph Rösmann).
+  Sửa đổi của CuoiKiHRI để cài lại MP-TEB (đánh dấu `MP-TEB (CuoiKiHRI addition)`):
+  `PredictedCircularObstacle` (vật cản đi theo quỹ đạo dự đoán), `EdgePrioritySide`, tham số
+  `weight_priority_side` / `priority_side_distance`, đọc quỹ đạo dự đoán từ `ObstacleArrayMsg`.
+- `src/third_party/costmap_converter`: [costmap_converter](https://github.com/rst-tu-dortmund/costmap_converter)
+  nhánh `humble`, commit `9565858432664e9cfe0b3556e1809336c4ab06d4` (BSD-3-Clause), không sửa.
+- `src/common/social_nav_baselines/sgan`: `models.py` và checkpoint `hotel_12_model.pt` của
+  [Social GAN](https://github.com/agrimgupta92/sgan) (MIT, Agrim Gupta & Justin Johnson), checkpoint lấy từ
+  repo MP-TEB [SGan-TEB](https://github.com/thanhnguyencanh/SGan-TEB).
+- MP-TEB: Canh, HoangVan & Chong, "Enhancing Social Robot Navigation with Integrated Motion Prediction and
+  Trajectory Planning in Dynamic Human Environments", ICCAS 2024 (arXiv:2411.01814). Code công bố không có
+  phần TEB đã sửa và paper không cho trọng số; bản cài lại trong workspace này theo phương trình (5)–(8),
+  trọng số do CuoiKiHRI chọn.
+- ORCA (`social_nav_baselines`): van den Berg, Guy, Lin & Manocha, "Reciprocal n-Body Collision Avoidance",
+  ISRR 2011; quy hoạch tuyến tính viết theo cài đặt tham chiếu RVO2 (Apache-2.0).
+- Proxemic costmap: theo Lu, Hershberger & Smart, "Layered costmaps for context-sensitive navigation",
+  IROS 2014 (cấu hình của `SocialLayer`, không dự đoán).

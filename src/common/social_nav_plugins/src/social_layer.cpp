@@ -29,6 +29,7 @@ void SocialLayer::onInitialize()
   declareParameter("prediction_step", rclcpp::ParameterValue(prediction_step));
   declareParameter("lethal_radius", rclcpp::ParameterValue(lethal_radius));
   declareParameter("lethal_on_prediction", rclcpp::ParameterValue(lethal_on_prediction));
+  declareParameter("core_cost", rclcpp::ParameterValue(core_cost));
   declareParameter("max_cost", rclcpp::ParameterValue(max_cost));
   declareParameter("cutoff", rclcpp::ParameterValue(cutoff));
   declareParameter("max_age", rclcpp::ParameterValue(max_age));
@@ -48,12 +49,15 @@ void SocialLayer::onInitialize()
   node->get_parameter(name_ + ".prediction_step", prediction_step);
   node->get_parameter(name_ + ".lethal_radius", lethal_radius);
   node->get_parameter(name_ + ".lethal_on_prediction", lethal_on_prediction);
+  node->get_parameter(name_ + ".core_cost", core_cost);
   node->get_parameter(name_ + ".max_cost", max_cost);
   node->get_parameter(name_ + ".cutoff", cutoff);
   node->get_parameter(name_ + ".max_age", max_age);
   node->get_parameter(name_ + ".robot_clear_radius", robot_clear_radius);
   prediction_step = std::max(prediction_step, 0.05);
   max_cost = std::clamp(max_cost, 1.0, 252.0);
+  // 253 (inscribed) would be a hard obstacle without being inflated: keep lethal or soft.
+  core_cost = core_cost > 252.5 ? 254.0 : std::clamp(core_cost, max_cost, 252.0);
   cutoff = std::clamp(cutoff, 1e-4, 0.5);
 
   clock_ = node->get_clock();
@@ -129,7 +133,9 @@ unsigned char SocialLayer::costAt(const Person & person, double wx, double wy) c
     const double dx = wx - (person.x + person.vx * t);
     const double dy = wy - (person.y + person.vy * t);
     if ((k == 0 || lethal_on_prediction) && std::hypot(dx, dy) < lethal_radius) {
-      return LETHAL_OBSTACLE;
+      // Soft core (< 253): the robot avoids it strongly but is never boxed in by a person
+      // standing next to it (a lethal core is inflated and can make every trajectory collide).
+      return core_cost >= LETHAL_OBSTACLE ? LETHAL_OBSTACLE : static_cast<unsigned char>(core_cost);
     }
     best = std::max(best, shape.weightAt(t) * SocialShape::value(dx, dy, c, s, shape.sigmasAt(speed, t)));
   }

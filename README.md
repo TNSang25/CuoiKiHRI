@@ -13,7 +13,7 @@ src/
   common/                    dùng chung cho mô phỏng và robot thật
     social_nav_msgs          message/service: Agents, People, ...
     social_force_model       thư viện header Social Force Model
-    social_nav_plugins       plugin Nav2: SocialLayer, DynamicHuman / SocialSpeed / PassingSide critic
+    social_nav_plugins       plugin Nav2: SocialLayer, DynamicHuman / SocialSpeed / CrossBehind critic
     people_tracker           leg tracker LiDAR (/people) và adapter ground truth
     social_nav_bringup       cấu hình Nav2 (nav2_turtlebot4.yaml) và layout RViz
   simulation/
@@ -49,7 +49,7 @@ bash scripts/build.bash
 | `SocialLayer` | Vùng Gauss bất đối xứng theo hướng đi (dài phía trước), quét theo vị trí dự đoán 3 s tới; lõi cấm quanh người |
 | `DynamicHumanCritic` | Phạt quỹ đạo MPPI đi qua vùng của người tại cùng thời điểm |
 | `SocialSpeedCritic` | Giảm tốc khi tiến gần người |
-| `PassingSideCritic` | Ngược chiều giữ bên phải, cắt ngang đi vòng phía sau, cùng chiều vượt bên trái |
+| `CrossBehindCritic` | Không cắt ngang trước mặt người: người đi cắt qua đường thì robot đi vòng phía sau |
 
 `social:=false` tắt toàn bộ phần social (baseline: MPPI gốc, người chỉ là vật cản LiDAR).
 
@@ -69,13 +69,13 @@ Dừng bằng `Ctrl+C` hoặc đóng cửa sổ Gazebo.
 | 2 | Hành lang 2.5 m, 1 người đi ngược chiều |
 | 3 | Hành lang chữ L, 2 người (1 người xuất hiện sau góc khuất) |
 | 4 | Phòng có bàn ghế, nhóm 3 người đứng và 2 người đi |
-| 5 | Sảnh có cửa 1.2 m, 6 người |
+| 5 | Sảnh có cửa 1.6 m, 6 người |
 
 | Tham số | Mặc định | Ý nghĩa |
 |---|---|---|
 | `social` | `true` | `false`: chỉ dùng MPPI gốc (baseline) |
 | `people_source` | `leg_tracker` | `ground_truth`: lấy vị trí người trực tiếp từ simulator |
-| `max_speed` | `0.65` | Tốc độ tối đa của robot [m/s] |
+| `max_speed` | `0.5` | Tốc độ tối đa của robot [m/s]; các tham số khác giống robot thật (`social_nav_bringup/robot_profile.py`) |
 | `humans_yield` | `false` | `true`: người cũng né robot |
 | `gui` / `rviz` | `true` | Tắt cửa sổ Gazebo / RViz |
 | `auto_start` | `true` | `false`: không tự gửi goal |

@@ -10,11 +10,12 @@ _deps="$SIM_WORKSPACE/.deps/root"
 if [[ -d "$_deps/opt/ros/humble" ]]; then
   export AMENT_PREFIX_PATH="$_deps/opt/ros/humble:${AMENT_PREFIX_PATH:-}"
   export CMAKE_PREFIX_PATH="$_deps/opt/ros/humble:$_deps/usr:${CMAKE_PREFIX_PATH:-}"
-  export LD_LIBRARY_PATH="$_deps/opt/ros/humble/lib:$_deps/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+  export LD_LIBRARY_PATH="$_deps/opt/ros/humble/lib:$_deps/opt/ros/humble/lib/x86_64-linux-gnu:$_deps/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+  export G2O_ROOT="$_deps/opt/ros/humble"   # libg2o for the TEB baseline
   export PYTHONPATH="$_deps/opt/ros/humble/local/lib/python3.10/dist-packages:${PYTHONPATH:-}"
   export PATH="$_deps/opt/ros/humble/bin:$PATH"
   export PKG_CONFIG_PATH="$_deps/usr/lib/x86_64-linux-gnu/pkgconfig:${PKG_CONFIG_PATH:-}"
-  export CPATH="$_deps/usr/include:${CPATH:-}"
+  export CPATH="$_deps/usr/include:$_deps/opt/ros/humble/include:${CPATH:-}"   # + g2o headers (TEB)
   export LIBRARY_PATH="$_deps/usr/lib/x86_64-linux-gnu:${LIBRARY_PATH:-}"
   export GAZEBO_PLUGIN_PATH="$_deps/opt/ros/humble/lib:${GAZEBO_PLUGIN_PATH:-}"
 fi

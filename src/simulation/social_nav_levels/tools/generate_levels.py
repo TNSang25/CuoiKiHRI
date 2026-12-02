@@ -27,7 +27,7 @@ DARK = '0.25 0.25 0.28 1'
 HUMAN_RADIUS = 0.3
 HUMAN_SPEED_SCALE = 0.8   # every person's desired speed is multiplied by this
 LEG_CLEARANCE = 0.3    # every straight leg of a route must keep a body radius from obstacles
-DOOR_LANE = 0.25       # level 5 keep-right lane offset inside the 1.2 m door
+DOOR_LANE = 0.35       # level 5 keep-right lane offset inside the 1.6 m door
 GOAL_CLEARANCE = 0.55  # people stall short of goals tucked into corners
 
 
@@ -191,9 +191,9 @@ def level4():
 
 
 def level5():
-    lv = Level('level5', 'Level 5 - lobby + office joined by a 1.2 m door, 6 pedestrians',
+    lv = Level('level5', 'Level 5 - lobby + office joined by a 1.6 m door, 6 pedestrians',
                (0, -12, 15, 0, 0.95, 1.5708))
-    W, H, door = 6.0, 4.0, 0.6
+    W, H, door = 6.0, 4.0, 0.8   # door: 1.6 m clear width (1.2 m left no room to pass a person)
     lv.room(-W, -H, W, H)
     lv.wall(-W, -H, W, -H)
     lv.wall(-W, H, W, H)
@@ -256,9 +256,11 @@ def level5():
         else:
             raise SystemExit(f'level5: no walkable route found from ({x}, {y})')
         first = pts[0]
-        # The door-crosser does not pause: its route has waypoints right in front of the door.
+        # The door-crosser does not pause (its route has waypoints right in front of the door)
+        # and walks around the robot (Impassive) instead of into a robot waiting in the doorway.
         lv.person((x, y), math.atan2(first[1] - y, first[0] - x), pts, vel=round(rng.uniform(0.85, 1.2), 2),
-                  goal_radius=0.5, pause=0.0 if crosses else 2.0)
+                  goal_radius=0.5, pause=0.0 if crosses else 2.0,
+                  behavior='Impassive' if crosses else 'Regular')
     return lv
 
 
