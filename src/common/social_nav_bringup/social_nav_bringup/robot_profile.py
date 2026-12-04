@@ -83,6 +83,11 @@ def apply(nav, arg, scan_topic, use_sim_time, people_free_scan=None):
                    'vx_std': round(max(0.08, 0.5 * max_speed), 3), 'wz_std': 0.3,
                    'temperature': 0.25, 'retry_attempt_limit': 3,
                    'transform_tolerance': 0.5})       # scans/TF arrive 50-150 ms late over Wi-Fi
+    # MPPI only sees prune_distance of the global path. Shorter than its rollouts (horizon x
+    # speed) and the path-following critics make it slow down until the rollouts end on the
+    # path: 1.7 m capped a 0.5 m/s robot at ~1.7 / 4.5 = 0.38 m/s.
+    horizon = follow['time_steps'] * follow['model_dt']
+    follow['prune_distance'] = round(max(1.7, 1.3 * horizon * max_speed), 2)
     follow['SocialSpeedCritic']['max_speed'] = max_speed
     for name in ('DynamicHumanCritic', 'SocialSpeedCritic', 'CrossBehindCritic'):
         follow[name]['enabled'] = social
@@ -133,7 +138,9 @@ def apply(nav, arg, scan_topic, use_sim_time, people_free_scan=None):
     for costmap in costmaps:
         params = nav[costmap][costmap]['ros__parameters']
         params['transform_tolerance'] = 0.5
-        params['social_layer']['enabled'] = social
+        # social:=false switches the layer off; otherwise nav2_turtlebot4.yaml decides (on in
+        # the global costmap, off in the local one where the critics handle people).
+        params['social_layer']['enabled'] = social and params['social_layer']['enabled']
         params['inflation_layer'].update({'inflation_radius': inflation_radius,
                                           'cost_scaling_factor': float(arg('cost_scaling_factor'))})
         params['obstacle_layer']['scan'].update({

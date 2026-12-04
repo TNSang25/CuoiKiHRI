@@ -299,7 +299,30 @@ class OccupancyGrid:
         return all(self.leg_ok(p, q) for p, q in zip(points, points[1:]))
 
 
-LEVELS = {1: level1, 2: level2, 3: level3, 4: level4, 5: level5}
+def level6():
+    """Showcase (figures only, not in the benchmark): 4 m wide corridor with two-way traffic."""
+    lv = Level('level6', 'Level 6 - 4 m wide corridor, eight pedestrians in both directions',
+               (0, -12, 15, 0, 0.95, 1.5708))
+    L, w = 9.0, 2.0
+    lv.room(-L, -w, L, w)
+    lv.wall(-L, -w, L, -w)
+    lv.wall(-L, w, L, w)
+    lv.wall(-L, -w, -L, w)
+    lv.wall(L, -w, L, w)
+    lv.robot_start, lv.robot_goal = (-8.0, 0.0, 0.0), (8.0, 0.0)
+    end = L - 0.6
+    # (start x, lane y, walking direction, speed): oncoming people spread over the corridor and
+    # two walking the robot's way; each walks to the far end and back. They walk around the
+    # robot (Impassive), like people who see it.
+    walkers = [(1.5, 0.9, -1, 1.0), (4.0, -0.6, -1, 1.1), (6.5, 1.4, -1, 0.9), (2.8, -1.4, -1, 1.0),
+               (7.5, 0.2, -1, 0.85), (5.2, -0.1, -1, 1.15), (-5.5, -0.9, 1, 1.2), (-3.5, 1.1, 1, 1.1)]
+    for x, y, direction, vel in walkers:
+        goals = [(direction * end, y), (-direction * end, y)]
+        lv.person((x, y), 0.0 if direction > 0 else math.pi, goals, vel=vel, behavior='Impassive')
+    return lv
+
+
+LEVELS = {1: level1, 2: level2, 3: level3, 4: level4, 5: level5, 6: level6}
 
 
 # ----------------------------------------------------------------------------- writers

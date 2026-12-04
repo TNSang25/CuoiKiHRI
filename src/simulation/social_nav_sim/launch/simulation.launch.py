@@ -107,6 +107,24 @@ def disable_components(nav, names):
             follow[name]['enabled'] = False
 
 
+def apply_overrides(nav, text):
+    """`a.b.c=value;...` paths into the Nav2 parameter tree (`ros__parameters` is implied after
+    the node name), e.g. FollowPath on the controller: controller_server.FollowPath.vx_std=0.4.
+    Values are parsed as YAML. Used for parameter sweeps."""
+    for item in filter(None, (part.strip() for part in text.split(';'))):
+        path, value = item.split('=', 1)
+        keys = path.strip().split('.')
+        node = nav[keys[0]]
+        if keys[0] in ('local_costmap', 'global_costmap'):
+            node = node[keys[0]]
+        node = node['ros__parameters']
+        for key in keys[1:-1]:
+            node = node[key]
+        if keys[-1] not in node:
+            raise KeyError(f'nav_overrides: unknown parameter {path}')
+        node[keys[-1]] = yaml.safe_load(value)
+
+
 def launch_simulation(context):
     def arg(name):
         return LaunchConfiguration(name).perform(context)
@@ -210,6 +228,7 @@ def launch_simulation(context):
     if not social and method == 'social_mppi':
         method = 'mppi'   # social:=false is the plain MPPI baseline
     configure_method(nav_config, method, float(arg('max_speed')))
+    apply_overrides(nav_config, arg('nav_overrides'))
     # Single source of /people for the navigation stack: simulator ground truth or the
     # LiDAR leg tracker (same message, so the social layer and critic are unchanged).
     if people_source == 'leg_tracker':
@@ -313,7 +332,7 @@ def launch_simulation(context):
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('world', default_value='level1',
-                              choices=[f'level{n}' for n in range(1, 6)],
+                              choices=[f'level{n}' for n in range(1, 7)],
                               description='Social navigation level 1 (easy) .. 5 (hard)'),
         DeclareLaunchArgument('scenario', default_value='', description='Optional scenario YAML path'),
         DeclareLaunchArgument('world_file', default_value='',
@@ -334,6 +353,9 @@ def generate_launch_description():
         DeclareLaunchArgument('disable', default_value='',
                               description='Ablation: comma-separated components to switch off: '
                                           + ', '.join(ABLATION_COMPONENTS)),
+        DeclareLaunchArgument('nav_overrides', default_value='',
+                              description='Parameter sweep: "node.path.param=value;..." '
+                                          '(e.g. controller_server.FollowPath.vx_std=0.4)'),
         DeclareLaunchArgument('profile', default_value='false',
                               description='robot_mission also measures controller rate, /people '
                                           'latency and CPU (run one simulation at a time)'),

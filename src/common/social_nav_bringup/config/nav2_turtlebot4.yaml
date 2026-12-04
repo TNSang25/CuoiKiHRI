@@ -204,7 +204,10 @@ local_costmap:
           obstacle_min_range: 0.0
       social_layer:
         plugin: "social_nav_plugins::SocialLayer"
-        enabled: true
+        # Off in the local costmap: the MPPI critics already score people along every rollout,
+        # and the layer on top made the robot slower without making it safer (ablation). The
+        # global costmap keeps it, so the planned path still keeps away from people.
+        enabled: false
         people_topic: /people
         front_gain: 2.0
         min_sigma: 0.5

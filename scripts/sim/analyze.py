@@ -155,7 +155,9 @@ def runtime_rows(runtime):
             'p95': mean_std([x['controller_period_p95_ms'] for x in r], 1),
             'missed': mean_std([x['controller_missed_pct'] for x in r], 2),
             'cpu_ctl': mean_std([x.get('cpu_controller_serv_pct') for x in r], 0),
-            'cpu_leg': mean_std([x.get('cpu_leg_tracker_pct') for x in r], 1)}))
+            'cpu_plan': mean_std([x.get('cpu_planner_server_pct') for x in r], 0),
+            'cpu_leg': mean_std([x.get('cpu_leg_tracker_pct') for x in r], 1),
+            'cpu_stack': mean_std([x.get('cpu_stack_pct') for x in r], 0)}))
     return rows
 
 
@@ -274,7 +276,8 @@ def main():
         table('6) Thời gian chạy', runtime_rows(runtime),
               [('rtf', 'RTF mô phỏng'), ('rate', 'Tần số controller (Hz)'), ('p95', 'Chu kỳ p95 (ms)'),
                ('missed', 'Chu kỳ trễ (%)'), ('cpu_ctl', 'CPU controller (%)'),
-               ('cpu_leg', 'CPU leg tracker (%)')])
+               ('cpu_plan', 'CPU planner (%)'), ('cpu_leg', 'CPU leg tracker (%)'),
+               ('cpu_stack', 'CPU tổng (%)')])
     qualitative(compare, out / 'qualitative.pdf')
 
 

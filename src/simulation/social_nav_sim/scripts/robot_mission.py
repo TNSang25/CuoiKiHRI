@@ -34,6 +34,13 @@ TRACK_MATCH = 0.5      # a track within this distance of a person detects that p
 TRAJECTORY_PERIOD = 0.2  # s between trajectory samples
 
 
+# Navigation-stack processes whose CPU is measured (/proc names are cut to 15 characters):
+# perception (leg_tracker; people_obstacles feeds MP-TEB), local control, global planning
+# (social layer + replanning), the behaviour tree that triggers replanning, and the smoother.
+PROFILED = ('leg_tracker', 'people_obstacles', 'controller_serv', 'planner_server',
+            'bt_navigator', 'velocity_smoot')
+
+
 def cpu_times(names):
     """CPU seconds (user + system) used so far by the first process with each name.
 
@@ -193,9 +200,15 @@ class Mission(Node):
             'people_latency_p95_ms': (round(1000 * pct(self.people_latency, 0.95), 1)
                                       if self.people_latency else None),
         }
+        total = 0.0
         for name, start in cpu_start.items():
             if name in cpu_end:
-                out[f'cpu_{name}_pct'] = round(100 * (cpu_end[name] - start) / max(wall, 1e-6), 1)
+                used = 100 * (cpu_end[name] - start) / max(wall, 1e-6)
+                out[f'cpu_{name}_pct'] = round(used, 1)
+                total += used
+        if cpu_start:
+            # % of one core; the whole navigation stack, without the simulator and the mission node.
+            out['cpu_stack_pct'] = round(total, 1)
         return out
 
     def tracking_summary(self):
@@ -289,7 +302,7 @@ class Mission(Node):
                 rclpy.spin_once(self, timeout_sec=0.1)
         started = self.get_clock().now()
         wall_started = time.monotonic()
-        cpu_start = cpu_times(('controller_serv', 'leg_tracker')) if self.args.profile else {}
+        cpu_start = cpu_times(PROFILED) if self.args.profile else {}
         self.running = True
         result_future = handle.get_result_async()
         # mission_timeout is simulated time; the wall-clock guard only catches a stalled simulator.

@@ -38,6 +38,33 @@ OUT = Path(os.environ.get('SIM_RUNTIME_DIR', WORKSPACE / '.runtime')) / 'experim
 # same for every method.
 GT = ['people_source:=ground_truth']
 
+# Stacked candidate changes for the proposed method (scripts/sim/benchmark.py tune).
+FAST = ['controller_server.FollowPath.vx_std=0.4', 'controller_server.FollowPath.PathFollowCritic.cost_weight=8.0',
+        'controller_server.FollowPath.GoalCritic.cost_weight=8.0']
+LAYER_NOW = ['local_costmap.social_layer.prediction_horizon=0.0',
+             'global_costmap.social_layer.prediction_horizon=0.0']
+LESS_WAIT = ['controller_server.FollowPath.DynamicHumanCritic.collision_horizon=2.5',
+             'controller_server.FollowPath.DynamicHumanCritic.collision_weight=15.0',
+             'controller_server.FollowPath.DynamicHumanCritic.decay_time=2.0']
+SIDESTEP = ['controller_server.FollowPath.SocialSpeedCritic.slow_distance=0.6',
+            'controller_server.FollowPath.SocialSpeedCritic.free_distance=1.5']
+# MPPI only sees prune_distance of the global path; with a 4.5 s horizon at 0.5 m/s (2.25 m) a
+# 1.7 m path made it slow down to ~1.7 / 4.5 = 0.38 m/s so its rollouts end on the path.
+PRUNE = ['controller_server.FollowPath.prune_distance=3.0']
+NO_LOCAL_SOC = ['local_costmap.social_layer.enabled=false']   # social costs only in the global costmap
+VMAX = ['controller_server.FollowPath.vx_max=0.65']   # smoother and cmd_vel_mux keep 0.5 m/s
+TUNE = {
+    'vmax': VMAX,
+    'vmax_fast': VMAX + FAST,
+    'vmax_side': VMAX + LAYER_NOW + LESS_WAIT + SIDESTEP,
+    'base': [],
+    'fast': FAST,
+    'fast_now': FAST + LAYER_NOW,
+    'fast_now_wait': FAST + LAYER_NOW + LESS_WAIT,
+    'fast_now_wait_side': FAST + LAYER_NOW + LESS_WAIT + SIDESTEP,
+    'now_wait_side': LAYER_NOW + LESS_WAIT + SIDESTEP,
+}
+
 EXPERIMENTS = {
     'compare': {'levels': [1, 2, 3, 4, 5], 'runs': 5, 'configs': {
         'social': GT,
@@ -56,6 +83,14 @@ EXPERIMENTS = {
         'no_dynamic_human': GT + ['disable:=DynamicHumanCritic'],
         'no_social_speed': GT + ['disable:=SocialSpeedCritic'],
         'no_cross_behind': GT + ['disable:=CrossBehindCritic']}},
+    # Parameter sweep for the proposed method on fresh seeds (runs 11-13, not the reported runs).
+    'tune': {'levels': [2, 3, 4, 5], 'runs': 3, 'first_run': 11, 'configs': {
+        name: GT + ([f'nav_overrides:={";".join(o)}'] if o else []) for name, o in TUNE.items()}},
+    # Quick check of the chosen change on another fresh seed (run 21), one run per level.
+    'check': {'levels': [1, 2, 3, 4, 5], 'runs': 1, 'first_run': 21, 'configs': {
+        'base': GT,
+        'vmax_nolocal': GT + [f'nav_overrides:={";".join(VMAX + NO_LOCAL_SOC)}'],
+        'prune_nolocal': GT + [f'nav_overrides:={";".join(PRUNE + NO_LOCAL_SOC)}']}},
     # Full pipeline with the leg tracker; run alone with --workers 1 so CPU and timing are
     # measured on an otherwise idle machine.
     'runtime': {'levels': [1, 2, 3, 4, 5], 'runs': 1, 'configs': {
@@ -70,7 +105,8 @@ def jobs(names, levels, runs):
         spec = EXPERIMENTS[name]
         for level in levels or spec['levels']:
             for config, extra in spec['configs'].items():
-                for run in range(1, (runs or spec['runs']) + 1):
+                first = spec.get('first_run', 1)
+                for run in range(first, first + (runs or spec['runs'])):
                     yield name, level, config, extra, run
 
 
